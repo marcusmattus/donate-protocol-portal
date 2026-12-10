@@ -165,6 +165,14 @@ jobs:
       - name: Trading and donation surface regression
         run: pnpm test:trading-surface
 
+      # The MCP connection point is deliberately unauthenticated, so everything
+      # it returns is returned to anybody. This asserts the properties that make
+      # that safe: the descriptor is byte-identical for every caller, it carries
+      # no credential-bearing field, and its "no tool can move funds" claim is
+      # derived from the catalog rather than asserted beside it.
+      - name: MCP connection point security regression
+        run: pnpm test:mcp-security
+
       # The same 44 assertions again, against a server whose connections live in
       # Postgres. The route is backend-agnostic by design; this is what proves
       # it, and it costs a second `next start` rather than a second build.

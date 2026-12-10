@@ -527,8 +527,19 @@ drift — `pnpm mcp:smoke` asserts drift in both directions.
 ```bash
 npm run test:trading-rules    # 71 assertions, no server needed
 npm run test:trading-surface  # 74 assertions against a running server
+npm run test:mcp-security     # 38 assertions against a running server
 npm run mcp:smoke             # 34 checks against the MCP server over stdio
 ```
+
+`/api/mcp` is unauthenticated by design, so everything it returns is returned
+to anybody. `mcp-security-test.js` pins what makes that safe rather than
+negligent: the descriptor is byte-identical with no cookie and with two
+different sessions, it carries no credential-bearing field at any depth, and
+its `canMoveFunds: false` is checked against the catalog it is generated from
+instead of being taken at its word. It also covers the write routes failing
+closed, a forged cookie not being a session, the funding source coming from
+the rail rather than the request body, and no policy a user may set talking
+the rulebook out of an invariant.
 
 The rules suite leans on load-bearing negatives: managed principal is refused
 under the default policy, under a hand-built maximally permissive one, and even

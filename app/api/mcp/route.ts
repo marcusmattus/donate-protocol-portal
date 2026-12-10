@@ -1,5 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
-import { currentUserIdAsync } from "@/lib/pipeline/current-user"
+import { NextResponse } from "next/server"
 import { DONATION_RAILS } from "@/lib/donations/rails"
 import { INVARIANTS } from "@/lib/rules/trading-donation"
 import { TRADE_MARKETS, LIVE_EXECUTION_WIRED } from "@/lib/trading/desk"
@@ -38,10 +37,20 @@ import { TOOLS, type Writes } from "@/lib/mcp/catalog"
  * is added: per-user credentials on the transport, not an allow-list of
  * callers.
  *
- * Nothing user-specific is returned. The acting user is resolved only to echo
- * it back for correlation, and no policy, credential or connection detail
- * appears in the body — a discovery document that is useful to an unauthorized
- * agent must not also be a disclosure.
+ * Nothing user-specific is returned, and this handler does not read the
+ * request at all — not the session cookie, not a header — so the document is
+ * byte-identical for every caller. That is deliberate and load-bearing. An
+ * earlier version echoed the resolved user id back "for correlation", which
+ * made a public, unauthenticated discovery document vary by session while
+ * declaring neither `Cache-Control: no-store` nor `Vary: Cookie`; a shared
+ * cache in front of it could then serve one user's identifier to another. The
+ * echo had no reader, so it is gone rather than papered over with a cache
+ * header. `mcp-security-test.js` pins the property by asserting the response
+ * is identical with no cookie and with two different sessions.
+ *
+ * No policy, credential or connection detail appears in the body either — a
+ * discovery document that is useful to an unauthorized agent must not also be
+ * a disclosure.
  */
 
 export const dynamic = "force-dynamic"
@@ -51,9 +60,7 @@ const HTTP_URL = process.env.DONATE_MCP_HTTP_URL || "http://localhost:8787/mcp"
 const STDIO_COMMAND = "pnpm --dir services/mcp-server start"
 
 
-export async function GET(req: NextRequest) {
-  const userId = await currentUserIdAsync(req)
-
+export async function GET() {
   return NextResponse.json({
     server: { name: "donate-protocol", version: "0.2.0", protocol: "mcp" },
 
@@ -114,8 +121,5 @@ export async function GET(req: NextRequest) {
       markets: TRADE_MARKETS.map((m) => m.id),
       exchanges: EXCHANGES.map((e) => ({ id: e.id, label: e.label, canValidate: e.canValidate })),
     },
-
-    /** Echoed for correlation only; nothing in this document is user-specific. */
-    actingUser: userId,
   })
 }
