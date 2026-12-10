@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { registerTools } from "./tools.js"
+import { registerRulesAndRailsTools } from "./tools-rules.js"
 import { registerResources } from "./resources.js"
 import { registerPrompts } from "./prompts.js"
 
@@ -23,12 +24,15 @@ export function createServer(): McpServer {
     },
     instructions:
       "Donate Protocol agent surface. Use the discovery tools (list_charities, list_strategies) " +
-      "to ground context, the pipeline tools (check_risk, get_jupiter_quote, simulate_signal, " +
+      "to ground context, get_trading_donation_rules to learn what is permitted before proposing " +
+      "anything, list_donation_rails and compare_donation_rails to choose how to give, quote_trade " +
+      "and compare_trade_venues to price execution, the pipeline tools (check_risk, simulate_signal, " +
       "route_donation) to act on signals, and the donate:// resources for bulk context. " +
       "All Solana interactions are devnet simulations — no real funds move.",
   })
 
   registerTools(server)
+  registerRulesAndRailsTools(server)
   registerResources(server)
   registerPrompts(server)
 

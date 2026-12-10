@@ -31,3 +31,46 @@ export {
   mockJupiterQuote,
   generateDemoTx,
 } from "../../../lib/solana"
+
+// Rules, rails and the trade desk. Same single-source-of-truth argument as
+// above: an agent asking "what are the rules" must get the same object the web
+// app enforces, not a copy that drifts.
+export {
+  DEFAULT_POLICY,
+  INVARIANTS,
+  POLICY_BOUNDS,
+  donationSplit,
+  evaluateDonation,
+  evaluateTrade,
+  normalizePolicy,
+} from "../../../lib/rules/trading-donation"
+
+export type {
+  DonationSource,
+  TradingDonationPolicy,
+} from "../../../lib/rules/trading-donation"
+
+export {
+  CUSTODIAN_LABEL,
+  DONATION_RAILS,
+  EXCHANGE_WITHDRAWAL_FEE_USD,
+  SETTLEMENT_LABEL,
+  compareRails,
+  findRail,
+  quoteRail,
+  railAvailability,
+} from "../../../lib/donations/rails"
+
+export type { RailId } from "../../../lib/donations/rails"
+
+export {
+  CEX_TAKER_FEE_BPS,
+  LIVE_EXECUTION_WIRED,
+  TRADE_MARKETS,
+  compareVenues,
+  findMarket,
+  planTrade,
+  quoteTrade,
+} from "../../../lib/trading/desk"
+
+export { EXCHANGES } from "../../../lib/exchanges/catalog"

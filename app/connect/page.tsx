@@ -58,6 +58,26 @@ export default function ConnectWalletPage() {
           </div>
         )}
 
+        {/* Agents connect over MCP rather than with a wallet, so it gets its own
+            entry point here instead of being buried in the dashboard. */}
+        <div className="glass-panel p-4 mt-8" style={mono}>
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <div className="text-[10px] uppercase tracking-widest text-teal-400">Connecting an agent?</div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                The MCP connection point exposes the rules, the donation rails and the trade desk as tools. No
+                wallet needed, and no tool there can move funds.
+              </div>
+            </div>
+            <Link
+              href="/connect/mcp"
+              className="px-3 py-2 text-[10px] uppercase border border-teal-500 text-teal-300 hover:bg-teal-500/10 shrink-0"
+            >
+              MCP connection point →
+            </Link>
+          </div>
+        </div>
+
         <div className="grid sm:grid-cols-3 gap-4 mt-10">
           {PROVIDERS.map((p) => (
             <button
