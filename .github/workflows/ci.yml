@@ -107,6 +107,25 @@ jobs:
       - name: Exchange connection store, both backends (unit)
         run: DATABASE_URL="$CI_DATABASE_URL" pnpm test:exchange-store
 
+      # The rulebook is pure by design — no I/O, no clock, no randomness — so it
+      # is checked by importing it, not by driving a server. Its load-bearing
+      # assertions are the negatives: that managed principal cannot be donated
+      # even under a maximally permissive policy.
+      - name: Trading and donation rules (unit)
+        run: pnpm test:trading-rules
+
+      # services/mcp-server keeps its own lockfile (it is not a workspace
+      # member), so the root install does not reach it.
+      - name: Install the MCP server
+        run: pnpm --dir services/mcp-server install --frozen-lockfile
+
+      # Starts the MCP server over stdio and lists its tools. Asserts catalog
+      # drift in both directions against lib/mcp/catalog.ts — a tool registered
+      # but uncatalogued fails just as loudly as the reverse — and that no tool
+      # claims it can move funds.
+      - name: MCP server smoke (stdio)
+        run: pnpm mcp:smoke
+
       - name: Build
         run: pnpm build
 
@@ -138,6 +157,21 @@ jobs:
 
       - name: Exchange connection security regression
         run: pnpm test:exchange
+
+      # The HTTP boundary for the rules, the rails and the desk: that a refused
+      # donation is a 422 rather than a 400, that the funding source comes from
+      # the rail and not the request body, and that GET /api/mcp leaks nothing
+      # user-specific.
+      - name: Trading and donation surface regression
+        run: pnpm test:trading-surface
+
+      # The MCP connection point is deliberately unauthenticated, so everything
+      # it returns is returned to anybody. This asserts the properties that make
+      # that safe: the descriptor is byte-identical for every caller, it carries
+      # no credential-bearing field, and its "no tool can move funds" claim is
+      # derived from the catalog rather than asserted beside it.
+      - name: MCP connection point security regression
+        run: pnpm test:mcp-security
 
       # The same 44 assertions again, against a server whose connections live in
       # Postgres. The route is backend-agnostic by design; this is what proves

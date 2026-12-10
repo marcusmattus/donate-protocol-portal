@@ -12,7 +12,8 @@
 // in the math path — so a projection rendered on the server matches the client
 // byte for byte and React never flags a hydration mismatch.
 
-import { YieldVenue, findVenue } from "@/lib/yield-venues"
+import type { YieldVenue } from "@/lib/yield-venues"
+import { findVenue } from "@/lib/yield-venues"
 
 export type HarvestCadence = "daily" | "weekly" | "monthly" | "quarterly"
 

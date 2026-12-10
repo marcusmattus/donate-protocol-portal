@@ -23,7 +23,11 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "test:exchange-store": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs exchange-store-test.ts"
+    "test:exchange-store": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs exchange-store-test.ts",
+    "test:trading-rules": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs trading-rules-test.ts",
+    "test:trading-surface": "node trading-donation-surface-test.js",
+    "test:mcp-security": "node mcp-security-test.js",
+    "mcp:smoke": "pnpm --dir services/mcp-server smoke"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

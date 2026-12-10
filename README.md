@@ -42,11 +42,15 @@ script.
 | --- | --- |
 | `/` | Hero / homepage |
 | `/connect` → `/connect/tradingview` → `/connect/openclaw` | Wallet + signal + agent onboarding |
+| `/connect/mcp` | The MCP connection point — transports, tool catalog, what each tool writes |
 | `/dashboard` | Operator overview |
 | `/dashboard/signals` | Live signal feed with TradingView chart + signal injector |
 | `/login` | Privy sign-in |
 | `/dashboard/tradingview` | TradingView Intelligence — connection, explorer, screener, calendars, alerts |
 | `/dashboard/ramp` | Charity Swap Ramp — yield-bearing stables, yield streamed to charity |
+| `/dashboard/trade` | Trade Desk — DeFi swaps and centralised spot, quoted and rule-checked |
+| `/dashboard/give` | Give — five donation rails, compared on net-to-charity |
+| `/dashboard/rules` | Base Rules — the invariants, and the policy dials you do control |
 | `/dashboard/strategies` | Copy-trading strategy marketplace |
 | `/dashboard/portfolio` | SPL balances + receipts |
 | `/dashboard/donations` | Donation impact dashboard |
@@ -410,6 +414,139 @@ addresses and donation amounts.
 Prefer `/api/webhooks/tradingview/alert/:token` for anything new: it runs the
 full verify → deduplicate → normalize → risk → intent pipeline.
 
+## Base rules for trading and donation
+
+Every trade and every donation is checked against one rulebook in
+[`lib/rules/trading-donation.ts`](lib/rules/trading-donation.ts), and the
+rulebook has two tiers that are deliberately not alike.
+
+**Invariants** are not configurable. There is no dial for them anywhere in the
+app, the API or the MCP server, and the checks that enforce them ignore policy
+entirely:
+
+| Code | Statement |
+| --- | --- |
+| `managed_principal_never_donated` | Principal under management is never the source of a donation |
+| `risk_approval_required` | No live trade without an independent risk approval |
+| `no_direct_alert_execution` | A TradingView alert never reaches an exchange directly |
+| `paper_first` | Live execution is off until explicitly switched on |
+| `verified_charity_only` | Funds settle only to a verified charity |
+| `donation_is_final` | A recorded donation is not clawed back |
+| `every_decision_audited` | Every verdict lands in the audit ledger with a correlation ID |
+
+**Policy** is the part you do control: notional and exposure caps, slippage
+ceiling, which exchanges and rails are allowed, donation rate, funding source,
+dust floor, daily cap. `normalizePolicy` clamps rather than rejects — an
+out-of-bounds value comes back corrected, with a `corrections` entry saying what
+changed and why, so a bad submission never silently widens anything. Policy can
+only ever be stricter than the invariants. `DEFAULT_POLICY` is the strictest
+setting in the file: live trading off, $1,000 notional, yield-only funding.
+
+A pledge interacts with the donation rate: setting a rate below
+`pledgedMinRatePct` raises it back up and reports the correction. The pledge is
+a floor, not a suggestion.
+
+The rulebook is pure — no I/O, no clocks beyond an injected `now`, no
+randomness — so a verdict is reproducible from the audit ledger, and the server
+and the client render the same numbers.
+
+### Donation rails
+
+[`lib/donations/rails.ts`](lib/donations/rails.ts) carries five ways to give,
+and `/dashboard/give` compares them on what actually reaches the charity:
+
+| Rail | Custody | Arrives | Funded by |
+| --- | --- | --- | --- |
+| `wallet_direct` | self | instantly | a gift |
+| `yield_stream` | protocol | per harvest | yield |
+| `trade_skim` | protocol | per closed trade | realized profit |
+| `exchange_withdraw` | the exchange | in its withdrawal window | a gift |
+| `recurring_dca` | self | per installment | a gift |
+
+`railAvailability` returns *every* rail with `{ available, enabled, missing }`
+rather than filtering, because "you turned this off" and "you haven't connected
+an exchange yet" are different answers and a filtered list conflates them.
+
+Which rail is cheapest genuinely depends on size: a flat withdrawal fee
+dominates a $20 gift and disappears into a $5,000 one. The comparison is
+computed, not ranked once and hardcoded. Fees are estimates
+(`FEES_ARE_ESTIMATES`), net-to-charity floors at zero rather than going
+negative, and a rail whose fees would eat more than 2% of the gift says so.
+
+A donation's funding `source` is read from the rail's own declaration, never
+from the request body, so a caller cannot relabel a `yield_stream` draw as a
+gift to slip past the invariant.
+
+### Trade desk
+
+[`lib/trading/desk.ts`](lib/trading/desk.ts) quotes both venue kinds for the
+same market: an AMM swap, whose price impact grows with size, and centralised
+spot, whose taker fee does not. `compareVenues` ranks them on total cost in
+basis points, so the cheaper venue changes with notional rather than being a
+fixed preference.
+
+`LIVE_EXECUTION_WIRED` is `false` and exported, so every surface states that
+plainly instead of implying a capability. `planTrade` returns a plan even when
+the rules refuse the trade — a refusal is renderable, with the violation and
+whether it came from an invariant or from your own policy.
+
+### MCP connection point
+
+The MCP server exposes the rulebook, the rails and the desk as nine read-only
+tools, so an agent can check a donation or a trade before proposing it:
+`get_trading_donation_rules`, `check_donation_rules`, `check_trade_rules`,
+`list_donation_rails`, `quote_donation`, `compare_donation_rails`,
+`quote_trade`, `compare_trade_venues`, `list_exchanges`.
+
+The server holds no session, so every tool evaluates against `DEFAULT_POLICY`
+with an optional `policy` override run through `normalizePolicy`. Each response
+carries `policyUsed` and `policyCorrections`, so an agent can never mistake the
+defaults for the operator's actual settings.
+
+`GET /api/mcp` and [`/connect/mcp`](app/connect/mcp/page.tsx) are the connection
+point: both transports with paste-ready client config, the tool catalog with a
+`writes` label per tool, and `canMoveFunds: false`. The descriptor returns
+nothing user-specific. The catalog itself lives in
+[`lib/mcp/catalog.ts`](lib/mcp/catalog.ts) so the route and the server cannot
+drift — `pnpm mcp:smoke` asserts drift in both directions.
+
+### Modules
+
+| File | Role |
+| --- | --- |
+| `lib/rules/trading-donation.ts` | the rulebook — invariants, policy, clamping, both verdicts |
+| `lib/rules/store.ts` | per-user policy; a restart falls back to the strictest default |
+| `lib/donations/rails.ts` | the five rails, availability, and fee-aware quoting |
+| `lib/donations/ledger.ts` | recorded donations and the UTC-day cap |
+| `lib/trading/desk.ts` | markets, venue quoting, comparison, trade planning |
+| `lib/mcp/catalog.ts` | the one tool catalog the route and the server share |
+| `services/mcp-server/src/tools-rules.ts` | the nine read-only MCP tools |
+
+### Tests
+
+```bash
+npm run test:trading-rules    # 71 assertions, no server needed
+npm run test:trading-surface  # 74 assertions against a running server
+npm run test:mcp-security     # 38 assertions against a running server
+npm run mcp:smoke             # 34 checks against the MCP server over stdio
+```
+
+`/api/mcp` is unauthenticated by design, so everything it returns is returned
+to anybody. `mcp-security-test.js` pins what makes that safe rather than
+negligent: the descriptor is byte-identical with no cookie and with two
+different sessions, it carries no credential-bearing field at any depth, and
+its `canMoveFunds: false` is checked against the catalog it is generated from
+instead of being taken at its word. It also covers the write routes failing
+closed, a forged cookie not being a session, the funding source coming from
+the rail rather than the request body, and no policy a user may set talking
+the rulebook out of an invariant.
+
+The rules suite leans on load-bearing negatives: managed principal is refused
+under the default policy, under a hand-built maximally permissive one, and even
+when the recipient is an approved verified charity. It also asserts that the
+venue comparison returns a different answer at $200 than at $2,000,000 — if
+that ever stops being true, the comparison is decorative.
+
 ## API
 
 - `POST /api/webhooks/tradingview/:token` — TradingView webhook ingestion.
@@ -427,6 +564,10 @@ full verify → deduplicate → normalize → risk → intent pipeline.
 - `POST /api/openclaw/run` — Full agent pipeline simulation
 - `GET /api/charities`, `/api/charities/:id`
 - `GET /api/strategies`, `/api/signals`, `/api/donations`
+- `GET|PUT|DELETE /api/rules` — the rulebook: invariants, policy, bounds, rails. `PUT` clamps rather than rejects
+- `GET|POST /api/donations/rails` — rail catalog with per-rail quotes; `POST` runs the rules and writes a receipt (422 when the rules refuse)
+- `GET|POST /api/trade/quote` — markets, venues and taker fees; `POST` quotes a trade and returns the rulebook's verdict
+- `GET /api/mcp` — the connection point descriptor: transports, tool catalog, what each tool writes
 
 ## Solana program
 
