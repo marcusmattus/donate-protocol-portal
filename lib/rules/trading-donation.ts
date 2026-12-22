@@ -42,6 +42,7 @@ export type InvariantCode =
   | "paper_first"
   | "verified_charity_only"
   | "donation_is_final"
+  | "pledge_at_risk_is_never_donated"
   | "every_decision_audited"
 
 export interface Invariant {
@@ -94,6 +95,13 @@ export const INVARIANTS: readonly Invariant[] = [
     statement:
       "Once a donation settles it is not clawed back. Every limit in this rulebook is therefore checked before the transfer, not after.",
     why: "There is no mechanism to retrieve funds from a charity, so a limit that is only checked afterwards is not a limit.",
+  },
+  {
+    code: "pledge_at_risk_is_never_donated",
+    title: "An amount still at risk is never called a donation",
+    statement:
+      "Profit earmarked for a charity but still riding on a trade is reported as pledged, never as donated, and never counted toward a donation total or a charity's receipts.",
+    why: "Compounding a gift means the earmarked amount can still shrink. Presenting it as given would make a number a charity relies on depend on a trade that has not finished, so the honest reporting boundary is the one place this cannot be configured.",
   },
   {
     code: "every_decision_audited",
@@ -152,6 +160,17 @@ export interface TradingDonationPolicy {
   allowedRails: RailId[]
   /** Charity ids a donation may target. Empty means "any verified charity". */
   approvedCharityIds: string[]
+
+  // ── Pledge pool ──
+  /**
+   * Whether a charity-bound bag may be put back at risk on another trade.
+   * Off by default: compounding a gift can also shrink it, so it is opt-in.
+   */
+  allowPledgeRestake: boolean
+  /** How many times one bag may ride. 0 disables re-staking outright. */
+  maxRestakeCount: number
+  /** Share of a bag that may be at risk in a single re-stake, 1-100. */
+  maxPledgeAtRiskPct: number
 }
 
 export const DEFAULT_POLICY: TradingDonationPolicy = {
@@ -169,6 +188,10 @@ export const DEFAULT_POLICY: TradingDonationPolicy = {
   maxDailyDonationUsd: 2_500,
   allowedRails: ["wallet_direct", "yield_stream"],
   approvedCharityIds: [],
+
+  allowPledgeRestake: false,
+  maxRestakeCount: 0,
+  maxPledgeAtRiskPct: 25,
 }
 
 /** Bounds enforced by `normalizePolicy`. Exported so the UI can label inputs. */
@@ -180,6 +203,8 @@ export const POLICY_BOUNDS = {
   pledgedMinRatePct: { min: 0, max: 100 },
   minDonationUsd: { min: 0, max: 10_000 },
   maxDailyDonationUsd: { min: 0, max: 1_000_000 },
+  maxRestakeCount: { min: 0, max: 10 },
+  maxPledgeAtRiskPct: { min: 1, max: 100 },
 } as const
 
 export interface PolicyCorrection {
@@ -350,6 +375,22 @@ export function normalizePolicy(
         s.approvedCharityIds,
         base.approvedCharityIds,
         "approvedCharityIds",
+        corrections
+      ),
+
+      allowPledgeRestake: bool(s.allowPledgeRestake, base.allowPledgeRestake, "allowPledgeRestake"),
+      maxRestakeCount: clampNumber(
+        s.maxRestakeCount,
+        base.maxRestakeCount,
+        POLICY_BOUNDS.maxRestakeCount,
+        "maxRestakeCount",
+        corrections
+      ),
+      maxPledgeAtRiskPct: clampNumber(
+        s.maxPledgeAtRiskPct,
+        base.maxPledgeAtRiskPct,
+        POLICY_BOUNDS.maxPledgeAtRiskPct,
+        "maxPledgeAtRiskPct",
         corrections
       ),
     },

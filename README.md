@@ -50,6 +50,7 @@ script.
 | `/dashboard/ramp` | Charity Swap Ramp — yield-bearing stables, yield streamed to charity |
 | `/dashboard/trade` | Trade Desk — DeFi swaps and centralised spot, quoted and rule-checked |
 | `/dashboard/give` | Give — five donation rails, compared on net-to-charity |
+| `/dashboard/pledges` | Pledge Pool — earmarked profit, compounding, and what is not yet donated |
 | `/dashboard/rules` | Base Rules — the invariants, and the policy dials you do control |
 | `/dashboard/strategies` | Copy-trading strategy marketplace |
 | `/dashboard/portfolio` | SPL balances + receipts |
@@ -547,6 +548,102 @@ when the recipient is an approved verified charity. It also asserts that the
 venue comparison returns a different answer at $200 than at $2,000,000 — if
 that ever stops being true, the comparison is decorative.
 
+## The pledge pool
+
+A donation rail moves money now. The pledge pool is for money that is
+*earmarked and not moved yet* — profit skimmed for a charity that can be put
+back into another trade to grow the eventual gift.
+
+That needed a state the ledger could not express. A donation record is either
+settled or `deferred` by the dust floor; neither describes an amount that is
+promised to a charity and can still shrink. So
+[`lib/donations/pledge-pool.ts`](lib/donations/pledge-pool.ts) adds the missing
+state rather than weakening `donation_is_final`:
+
+| State | Meaning | Can it ride again? |
+| --- | --- | --- |
+| `pledged` | committed from profit, still at risk | yes — this is the bag |
+| `locked` | withdrawn from trading, irrevocable | no |
+| `settled` | transferred to the charity | no — `donation_is_final` governs |
+
+Transitions only run forward. Nothing returns to a previous state, so a settled
+donation is never reversed and a locked one is never put back at risk.
+
+### Why risking it is defensible
+
+`managed_principal_never_donated` already restricts donatable money to yield and
+realized profit, and the pool inherits that in its type: `PledgeSource` cannot
+be `managed_principal`, and cannot be `gift` either — a gift is the donor's own
+money rather than upside, and giving does not imply consent to stake it. The
+consequence is structural rather than configured: **a re-stake that loses can
+only ever lose money that was upside in the first place.** Principal is
+unreachable from here by construction, not by a flag.
+
+The second guard is that a bag is never leveraged. A loss larger than the stake
+is capped at the stake and the cap is reported, so a bag can shrink to zero but
+never go negative and never reach beyond itself.
+
+### The reporting boundary is an invariant
+
+The rulebook gained an eighth invariant,
+`pledge_at_risk_is_never_donated`: an amount still at risk is never counted as
+donated, shown to a charity as donated, or added to a donation total. It is an
+invariant rather than a convention because a charity's number would otherwise
+depend on a trade that has not finished.
+
+`GET /api/donations/pledges` therefore returns **no single "donated" figure**.
+It returns `pledgedUsd`, `lockedUsd` and `settledUsd` separately, so a caller
+has to choose which question it means — and only `settledUsd` means the charity
+has the money. `compoundedUsd` is signed and can be negative; a pool view that
+only ever showed growth would be lying by omission about what re-staking is.
+
+### Conditional pledges, and why they are not a wager
+
+[`lib/donations/conditional-pledge.ts`](lib/donations/conditional-pledge.ts)
+carries the "give 10% or 5%?" prompt and the profit threshold: clear the bar and
+a larger share goes to the charity.
+
+This is a conditional transfer on a position the trader already holds, not a
+bet, and the code says why rather than leaving it to a product doc. There is no
+pool — a pledge is computed from the trader's own trade. There is no chance
+mechanism and no draw. And there is no prize: clearing the bar never pays the
+trader anything, it pays the *charity* more, so the trader's upside is strictly
+lower when the condition triggers. That last property is asserted in the test
+suite, so it cannot quietly stop being true. `POOLED_STAKING_IMPLEMENTED` is
+exported as `false` and surfaces state it.
+
+Pooled, player-versus-player staking is deliberately not built. It would likely
+need Gambling Commission licensing or society-lottery registration in the UK,
+which is a decision for a lawyer rather than a commit.
+
+### Modules
+
+| File | Role |
+| --- | --- |
+| `lib/donations/pledge-pool.ts` | states, transitions, re-stake guards, totals |
+| `lib/donations/conditional-pledge.ts` | the split prompt and the profit threshold |
+| `lib/donations/pledge-store.ts` | per-user bags; in memory, and says why that is the weakest link |
+
+### Tests
+
+```bash
+npm run test:pledge-pool     # 100 assertions, no server needed
+npm run test:pledge-surface  # 37 assertions against a running server
+```
+
+### Not done
+
+The trade outcome that resolves a ride is supplied by the caller
+(`outcomeSource: "client_supplied_simulation"` in every response). That is
+acceptable only because nothing here executes — `LIVE_EXECUTION_WIRED` is
+`false` and every settlement is simulated. Before live execution, `resolve` must
+read the P&L from the execution layer against the originating intent and stop
+accepting it from the request body.
+
+The store is in memory, and this is the module that most needs a database
+first: losing a policy on restart falls back to the strictest default, but
+losing a *pledge* erases a claim a charity held.
+
 ## API
 
 - `POST /api/webhooks/tradingview/:token` — TradingView webhook ingestion.
@@ -566,6 +663,7 @@ that ever stops being true, the comparison is decorative.
 - `GET /api/strategies`, `/api/signals`, `/api/donations`
 - `GET|PUT|DELETE /api/rules` — the rulebook: invariants, policy, bounds, rails. `PUT` clamps rather than rejects
 - `GET|POST /api/donations/rails` — rail catalog with per-rail quotes; `POST` runs the rules and writes a receipt (422 when the rules refuse)
+- `GET|POST /api/donations/pledges` — the pledge pool: fund a bag from realized profit, let it ride, resolve the ride, lock it, settle it
 - `GET|POST /api/trade/quote` — markets, venues and taker fees; `POST` quotes a trade and returns the rulebook's verdict
 - `GET /api/mcp` — the connection point descriptor: transports, tool catalog, what each tool writes
 
