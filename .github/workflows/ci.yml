@@ -121,6 +121,13 @@ jobs:
       - name: Pledge pool and conditional pledges (unit)
         run: pnpm test:pledge-pool
 
+      # Traces are pure, so the grouping is checked by importing it. The
+      # load-bearing assertion is that a refused trace is not a broken one:
+      # a monitor that paints every refusal as a fault trains its operator to
+      # ignore the colour.
+      - name: Pipeline traces (unit)
+        run: pnpm test:trace
+
       # services/mcp-server keeps its own lockfile (it is not a workspace
       # member), so the root install does not reach it.
       - name: Install the MCP server
@@ -185,6 +192,12 @@ jobs:
       # same way as one that does not exist.
       - name: Pledge pool surface regression
         run: pnpm test:pledge-surface
+
+      # Drives the terminal against audit data the app really produced, and
+      # pins that one caller never sees another's traces and that no `all=1`
+      # escape hatch exists on it.
+      - name: Agent terminal surface regression
+        run: pnpm test:terminal-surface
 
       # The same 44 assertions again, against a server whose connections live in
       # Postgres. The route is backend-agnostic by design; this is what proves

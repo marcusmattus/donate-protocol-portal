@@ -174,7 +174,11 @@ export async function POST(req: NextRequest) {
         stage: "donation",
         outcome: "rejected",
         userId,
-        summary: "pledge refused",
+        // Names the blocker in the summary itself: the audit trail and the
+        // agent terminal both read the summary, and "pledge refused" with the
+        // reason buried in `detail` is not a decision anyone can defend from a
+        // glance.
+        summary: `pledge refused: ${violations.find((v) => v.severity === "block")?.detail ?? "the rules declined it"}`,
         detail: { action, charityId, violations },
       })
       return refusal(violations)
@@ -215,7 +219,7 @@ export async function POST(req: NextRequest) {
         stage: "donation",
         outcome: "rejected",
         userId,
-        summary: "re-stake refused",
+        summary: `re-stake refused: ${verdict.violations.find((v) => v.severity === "block")?.detail ?? "the rules declined it"}`,
         detail: { action, pledgeId, violations: verdict.violations },
       })
       return refusal(verdict.violations)

@@ -25,8 +25,10 @@
     "db:studio": "prisma studio",
     "test:exchange-store": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs exchange-store-test.ts",
     "test:pledge-pool": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs pledge-pool-test.ts",
+    "test:trace": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs trace-test.ts",
     "test:trading-rules": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs trading-rules-test.ts",
     "test:pledge-surface": "node pledge-surface-test.js",
+    "test:terminal-surface": "node terminal-surface-test.js",
     "test:trading-surface": "node trading-donation-surface-test.js",
     "test:mcp-security": "node mcp-security-test.js",
     "mcp:smoke": "pnpm --dir services/mcp-server smoke"
