@@ -66,6 +66,12 @@ const PERMISSIVE: typeof DEFAULT_POLICY = {
   maxDailyDonationUsd: 1_000_000,
   allowedRails: ["wallet_direct", "yield_stream", "trade_skim", "exchange_withdraw", "recurring_dca"],
   approvedCharityIds: [],
+  // Re-staking fully open too, so "maximally permissive" keeps meaning that
+  // after the pledge pool added its own dials. The negatives below assert that
+  // managed principal is still refused even here.
+  allowPledgeRestake: true,
+  maxRestakeCount: 10,
+  maxPledgeAtRiskPct: 100,
 }
 
 const DONATION_BASE = {

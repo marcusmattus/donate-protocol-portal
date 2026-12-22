@@ -13,11 +13,12 @@ const NAV = [
   { href: "/dashboard/trade", label: "Trade Desk", code: "05" },
   { href: "/dashboard/ramp", label: "Charity Ramp", code: "06" },
   { href: "/dashboard/give", label: "Give", code: "07" },
-  { href: "/dashboard/rules", label: "Base Rules", code: "08" },
-  { href: "/dashboard/donations", label: "Donation Impact", code: "09" },
-  { href: "/marketplace", label: "Marketplace", code: "10" },
-  { href: "/dashboard/leaderboard", label: "Leaderboard", code: "11" },
-  { href: "/dashboard/settings", label: "Settings", code: "12" },
+  { href: "/dashboard/pledges", label: "Pledge Pool", code: "08" },
+  { href: "/dashboard/rules", label: "Base Rules", code: "09" },
+  { href: "/dashboard/donations", label: "Donation Impact", code: "10" },
+  { href: "/marketplace", label: "Marketplace", code: "11" },
+  { href: "/dashboard/leaderboard", label: "Leaderboard", code: "12" },
+  { href: "/dashboard/settings", label: "Settings", code: "13" },
 ]
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
