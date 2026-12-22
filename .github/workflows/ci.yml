@@ -128,6 +128,12 @@ jobs:
       - name: Pipeline traces (unit)
         run: pnpm test:trace
 
+      # The load-bearing assertion is that silence resolves to the pledged
+      # floor rather than to nothing: a promise that evaporates when its owner
+      # stops clicking is not a promise.
+      - name: Per-trade donation prompt (unit)
+        run: pnpm test:prompt
+
       # services/mcp-server keeps its own lockfile (it is not a workspace
       # member), so the root install does not reach it.
       - name: Install the MCP server
@@ -198,6 +204,12 @@ jobs:
       # escape hatch exists on it.
       - name: Agent terminal surface regression
         run: pnpm test:terminal-surface
+
+      # Pins the cross-module property: answering a prompt really opens a bag
+      # in the pledge pool, funded from realized profit and attributed to the
+      # originating trade.
+      - name: Donation prompt surface regression
+        run: pnpm test:prompt-surface
 
       # The same 44 assertions again, against a server whose connections live in
       # Postgres. The route is backend-agnostic by design; this is what proves
