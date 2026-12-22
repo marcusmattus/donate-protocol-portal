@@ -45,6 +45,7 @@ script.
 | `/connect/mcp` | The MCP connection point — transports, tool catalog, what each tool writes |
 | `/dashboard` | Operator overview |
 | `/dashboard/signals` | Live signal feed with TradingView chart + signal injector |
+| `/dashboard/terminal` | Agent Terminal — every agent decision as a journey, with scanning |
 | `/login` | Privy sign-in |
 | `/dashboard/tradingview` | TradingView Intelligence — connection, explorer, screener, calendars, alerts |
 | `/dashboard/ramp` | Charity Swap Ramp — yield-bearing stables, yield streamed to charity |
@@ -644,6 +645,95 @@ The store is in memory, and this is the module that most needs a database
 first: losing a policy on restart falls back to the strictest default, but
 losing a *pledge* erases a claim a charity held.
 
+## The agent terminal
+
+The audit ledger already records everything the agent does, each event tagged
+with a correlation id. What it could not tell you was the shape of a journey:
+whether a signal reached an exchange, where it stopped, and whether stopping was
+the system working or the system breaking. Reading a flat feed to answer that
+means rebuilding the pipeline in your head on every row.
+
+[`lib/pipeline/trace.ts`](lib/pipeline/trace.ts) groups events by correlation id
+and computes the one thing a monitor needs: **how far did it get, and why did it
+stop there.**
+
+### A refusal is not a breakage
+
+This is the distinction the whole surface turns on. A trace that ends at
+`risk_decision` with outcome `rejected` is not incomplete — the risk engine did
+its job and the signal never became an order. So `TraceDisposition` separates
+three endings a naive "did it finish" check would collapse into one:
+
+| Disposition | Meaning | How the terminal draws it |
+| --- | --- | --- |
+| `running` | still in flight | amber |
+| `completed` | ran to the end of its path | lime |
+| `refused` | a stage said no, on purpose | **teal — as calm as completed** |
+| `broken` | stopped without finishing *and* without a refusal | rose, and the only prominent tile |
+
+Only `broken` is a problem. A monitor that paints every short journey amber
+trains its operator to ignore amber, and then the one journey that really did die
+mid-flight looks like all the others. The test suite asserts the separation from
+several angles, including that the aggregate counts never sum `refused` and
+`broken` into a single "did not complete" figure.
+
+### Not every trace visits every stage
+
+A manual donation has no `risk_decision`; a credential check has no pipeline at
+all. The furthest stage reached is computed from the events actually present,
+never by assuming a fixed list, and `expectedNext` is offered only when the
+stages seen establish which path the trace is on — guessing a next stage for a
+credential check would invent a pipeline it was never on.
+
+Events are ordered by the ledger's `seq`, not by timestamp: two events can share
+a millisecond, and a timestamp sort would make the terminal flicker between
+renders.
+
+### Scanning
+
+`GET /api/terminal` filters by disposition, by any stage the trace touched, by
+free text across summaries and ids, and by whether anything degraded or errored.
+`refusalsByStage` answers the question an operator actually has when a strategy
+is not trading: *what is stopping it.* A high count there is usually a policy set
+tighter than the strategy expects, not a bug.
+
+Two safeguards in the response:
+
+- **`statsUnfiltered` rides along**, so a filter can never hide a broken trace.
+  The page shows a banner and a one-click escape when it would.
+- **The chain check runs on every request**, not behind a flag, and is rendered
+  above everything else. If the hash chain is broken then every trace below it is
+  an unreliable record, and no amount of green elsewhere should reassure anyone.
+
+### Scoped to the caller
+
+`/api/terminal` returns only the calling user's traces and has **no `all=1`
+escape hatch**. An audit summary names users, markets and amounts, and this
+codebase has no operator role to gate an all-users view behind; until there is
+one, the honest default is that a caller sees their own agent and nothing else.
+The response says so in `scope.note` rather than leaving it implied, and the
+surface suite asserts that `?all=1` returns nothing cross-user.
+
+### Modules
+
+| File | Role |
+| --- | --- |
+| `lib/pipeline/trace.ts` | grouping, dispositions, scanning, aggregates |
+| `app/api/terminal/route.ts` | the caller-scoped read, with the chain check |
+| `app/dashboard/terminal/page.tsx` | the live monitor |
+
+### Tests
+
+```bash
+npm run test:trace             # 61 assertions, no server needed
+npm run test:terminal-surface  # 30 assertions against a running server
+```
+
+The surface suite generates its traces through real code paths — funding a
+pledge writes a `donation` event, and funding one from managed principal writes a
+refused one — rather than synthesising events, so a grouping bug that a
+hand-built event would step around still gets caught.
+
 ## API
 
 - `POST /api/webhooks/tradingview/:token` — TradingView webhook ingestion.
@@ -655,6 +745,7 @@ losing a *pledge* erases a claim a charity held.
 - `POST /api/tradingview/intelligence` — read-only market intelligence ops
 - `POST /api/webhooks/tradingview/alert/:token` — secure alert ingestion
 - `GET /api/audit` — audit ledger; `?correlationId=` traces one signal end to end
+- `GET /api/terminal` — the agent terminal: this caller's traces, counts, refusal breakdown and a chain check
 - `POST /api/auth/privy` — verify a Privy token and mint the session; `GET` reads it, `DELETE` clears it
 - `GET /api/ramp` — venue catalog, charities, open positions
 - `POST /api/ramp` — `{"action":"quote"}` for a projection, `{"action":"execute"}` to open a position
