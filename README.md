@@ -851,6 +851,61 @@ Configured for Solana **devnet** in `Anchor.toml`.
 - `services/telegram-bot/` — Telegram bot with `/start /portfolio /pnl /signals /donations /charities /leaderboard`
 - `services/mcp-server/` — MCP server exposing Donate Protocol tools to OpenClaw or any MCP-compatible agent
 
+## Landing page
+
+The landing page was rebuilt around one idea per screen. Its centrepiece is
+[`components/scroll-constellation.tsx`](components/scroll-constellation.tsx): a
+core hexagon that grows as the track scrolls past and then draws a spoke out to
+each of the six pipeline stages in turn.
+
+It is built without an animation library. The project has none, and adding a
+build-time dependency to draw six lines would have been a poor trade — the
+whole thing is CSS transforms plus a scroll read. Three properties are held
+deliberately:
+
+- Only `transform` and `opacity` animate, so frames stay on the compositor.
+  Scroll reads are coalesced through `requestAnimationFrame` behind a passive
+  listener.
+- `prefers-reduced-motion` gets the **finished** diagram immediately and no
+  scroll listener is attached at all — not a faster version of the animation.
+  Verified: transition duration reads `0s`, and the stage counter reads `6 / 6`
+  without scrolling.
+- The six stages are server-rendered text and the diagram carries a plain
+  `sr-only` ordered list, so the explanation survives with JavaScript off and in
+  a screen reader.
+
+Two centring bugs were found and fixed while building it, both only visible in a
+real browser:
+
+- Tailwind v4 emits `-translate-x-1/2` as the standalone `translate` property,
+  which **composes with** `transform` rather than being overridden by it. The
+  core carried both and so shifted half its own width off-centre, leaving the
+  spokes converging on empty space. Measured before and after: offset `60,63px`
+  → `0,0px`.
+- The spokes ran to each satellite's centre, striking through its label. They
+  now stop at the hexagon's edge, and labels sit on the outer side of the ring.
+
+### What the page no longer claims
+
+The previous landing page presented invented figures as protocol activity —
+win rates, follower counts, dollars raised. None are carried over. The numbers
+on the page now are ones the codebase can back: eight invariants, 22 MCP tools,
+20 of them read-only. The page also states plainly that execution intent is
+recorded but **live order routing is not wired**, because
+`LIVE_EXECUTION_WIRED` in `lib/trading/desk.ts` is `false`.
+
+`landing-surface-test.js` (27 assertions) fails if any invented metric returns,
+if the not-wired disclosure disappears, or if a stage stops being
+server-rendered.
+
+### Fonts wired to Tailwind
+
+`--font-sans` and `--font-mono` named `Geist`, which this project does not load.
+Every `font-sans` and `font-mono` utility was falling back to a system face
+while four vendored families sat unused behind hand-written `var(--font-*)`
+styles. They now point at Inter and JetBrains Mono, with `--font-display` and
+`--font-accent` for Outfit and Space Grotesk.
+
 ## Fonts
 
 The four families are vendored in [`app/fonts`](app/fonts) and loaded with
