@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, JetBrains_Mono, Outfit, Space_Grotesk } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
 import { Providers } from '@/components/providers'
 import { PrivyWalletProvider } from '@/components/providers/privy-provider'
@@ -7,28 +7,60 @@ import { PRIVY_APP_ID, PRIVY_CLIENT_ID } from '@/lib/privy/config'
 import { SolanaWalletProvider } from '@/lib/solana-provider'
 import './globals.css'
 
-const inter = Inter({
-  subsets: ['latin'],
+/**
+ * Fonts are loaded from `app/fonts`, not fetched from Google at build time.
+ *
+ * These four families used to come from `next/font/google`, which downloads
+ * them from `fonts.gstatic.com` during the build. Four families meant four
+ * network fetches per build, each able to fail the whole thing with
+ * `Module not found: ... internal/font/google/<family>.module.css`. It fired on
+ * roughly one build in two, on a different family each time, and took down
+ * GitHub Actions runs and a Vercel deployment. Vendoring the files removes the
+ * dependency rather than retrying it.
+ *
+ * Each file is the upstream *variable* font, latin subset — the same subset the
+ * previous `subsets: ['latin']` requested. One variable file covers every
+ * weight the old config listed (300/400/600/800 and so on), so the declared
+ * ranges below are the families' full ranges rather than a fixed list.
+ *
+ * All four are SIL Open Font License 1.1. Each family's own licence ships
+ * beside it in `app/fonts/<Family>-OFL.txt`, verbatim, as the OFL requires.
+ *
+ * `fallback` is set explicitly because `next/font/local` does not derive one.
+ * Without it a slow font swap reflows the page; with it the metrics are close
+ * enough that the swap is barely visible.
+ */
+
+const inter = localFont({
+  src: './fonts/Inter-Variable.woff2',
   variable: '--font-inter',
-  weight: ['300', '400', '600', '800'],
+  weight: '100 900',
+  display: 'swap',
+  fallback: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
 })
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
+const jetbrainsMono = localFont({
+  src: './fonts/JetBrainsMono-Variable.woff2',
   variable: '--font-jetbrains',
-  weight: ['400', '700'],
+  weight: '100 800',
+  display: 'swap',
+  fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
 })
 
-const outfit = Outfit({
-  subsets: ['latin'],
+const outfit = localFont({
+  src: './fonts/Outfit-Variable.woff2',
   variable: '--font-outfit',
-  weight: ['300', '400', '600', '800'],
+  weight: '100 900',
+  display: 'swap',
+  fallback: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
 })
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
+const spaceGrotesk = localFont({
+  src: './fonts/SpaceGrotesk-Variable.woff2',
   variable: '--font-space-grotesk',
-  weight: ['500', '700'],
+  weight: '300 700',
+  display: 'swap',
+  fallback: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
 })
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://donate-protocol.example'
