@@ -49,8 +49,7 @@ export function NavDark() {
         >
           <Link href="/" className="hover:text-teal-400 transition-colors">Home</Link>
           <Link href="/dashboard" className="hover:text-teal-400 transition-colors">Dashboard</Link>
-          <Link href="/marketplace" className="hover:text-teal-400 transition-colors">Marketplace</Link>
-          <Link href="/dashboard/strategies" className="hover:text-teal-400 transition-colors">Strategies</Link>
+          <Link href="/connect" className="hover:text-teal-400 transition-colors">Connect</Link>
           <Link href="/transparency" className="hover:text-teal-400 transition-colors">Security</Link>
           <Link href="/onboard" className="hover:text-teal-400 transition-colors">Onboard Charity</Link>
           <Link href="/login" className="hover:text-teal-400 transition-colors">Sign In</Link>

@@ -4,22 +4,33 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { NavDark } from "@/components/nav-dark"
 
+/**
+ * Charity-essential tabs only.
+ *
+ * Six tabs were removed because they serve a copy-trading social product
+ * rather than the charity one: Signals (a raw feed the Agent Terminal already
+ * replays with its decision context), Strategies and Leaderboard (following
+ * and ranking other traders), Portfolio (personal P&L, which is not what this
+ * protocol is for), TV Intelligence (an analytics surface; the TradingView
+ * connection itself lives at /connect/tradingview) and Marketplace (browsing).
+ *
+ * The routes still exist and still render — only the navigation entries are
+ * gone, so nothing that links to them breaks. Deleting the pages is a separate
+ * decision.
+ *
+ * What is left is the path money actually takes: trade, pledge, give, and the
+ * two surfaces that say whether it was allowed and where it went.
+ */
 const NAV = [
   { href: "/dashboard", label: "Overview", code: "00" },
-  { href: "/dashboard/signals", label: "Signals", code: "01" },
-  { href: "/dashboard/terminal", label: "Agent Terminal", code: "02" },
-  { href: "/dashboard/strategies", label: "Strategies", code: "03" },
-  { href: "/dashboard/portfolio", label: "Portfolio", code: "04" },
-  { href: "/dashboard/tradingview", label: "TV Intelligence", code: "05" },
-  { href: "/dashboard/trade", label: "Trade Desk", code: "06" },
-  { href: "/dashboard/ramp", label: "Charity Ramp", code: "07" },
-  { href: "/dashboard/give", label: "Give", code: "08" },
-  { href: "/dashboard/pledges", label: "Pledge Pool", code: "09" },
-  { href: "/dashboard/rules", label: "Base Rules", code: "10" },
-  { href: "/dashboard/donations", label: "Donation Impact", code: "11" },
-  { href: "/marketplace", label: "Marketplace", code: "12" },
-  { href: "/dashboard/leaderboard", label: "Leaderboard", code: "13" },
-  { href: "/dashboard/settings", label: "Settings", code: "14" },
+  { href: "/dashboard/trade", label: "Trade Desk", code: "01" },
+  { href: "/dashboard/pledges", label: "Pledge Pool", code: "02" },
+  { href: "/dashboard/ramp", label: "Charity Ramp", code: "03" },
+  { href: "/dashboard/give", label: "Give", code: "04" },
+  { href: "/dashboard/donations", label: "Donation Impact", code: "05" },
+  { href: "/dashboard/rules", label: "Base Rules", code: "06" },
+  { href: "/dashboard/terminal", label: "Agent Terminal", code: "07" },
+  { href: "/dashboard/settings", label: "Settings", code: "08" },
 ]
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {

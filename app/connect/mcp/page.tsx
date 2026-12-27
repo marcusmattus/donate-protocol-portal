@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { McpPluginExample } from "@/components/mcp-plugin-example"
 
 /**
  * MCP connection point.
@@ -291,6 +292,8 @@ export default function McpConnectPage() {
             </div>
           </div>
         </div>
+
+        <McpPluginExample />
 
         <div className="flex flex-wrap gap-3 text-[10px]" style={mono}>
           <a href="/dashboard/rules" className="border border-slate-700 text-slate-400 px-4 py-2 uppercase tracking-widest hover:border-teal-500 hover:text-teal-300">
