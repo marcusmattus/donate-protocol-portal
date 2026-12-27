@@ -79,6 +79,26 @@ interface SplitChoice {
   exceedsDailyCap: boolean
 }
 
+/** A question the agent raised against one closed trade. */
+interface Prompt {
+  id: string
+  tradeId: string
+  charityId: string
+  profitUsd: number
+  choices: SplitChoice[]
+  floorRatePct: number
+  state: "open" | "answered" | "auto_resolved"
+  msUntilExpiry: number
+  expired: boolean
+}
+
+function hoursLeft(ms: number): string {
+  const h = Math.floor(ms / 3_600_000)
+  if (h >= 1) return `${h}h left to answer`
+  const m = Math.max(Math.round(ms / 60_000), 0)
+  return `${m}m left to answer`
+}
+
 function usd(v: number): string {
   const sign = v < 0 ? "-" : ""
   return `${sign}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -105,17 +125,24 @@ export default function PledgePoolPage() {
   const [charityId, setCharityId] = useState("")
   const [amountUsd, setAmountUsd] = useState(250)
 
-  // The "give 10% or 5%?" prompt is computed locally from the same rates the
+  // The "give 10% or 5%?" preview is computed locally from the same rates the
   // server uses, so the page can show it without a round trip per keystroke.
+  // The *real* prompts below come from the server and are answered there.
   const [profitUsd, setProfitUsd] = useState(10_000)
   const [floorPct, setFloorPct] = useState(10)
 
+  // Questions the agent has actually raised against closed trades.
+  const [pending, setPending] = useState<Prompt[]>([])
+  const [lapsed, setLapsed] = useState<Prompt[]>([])
+  const [floorNote, setFloorNote] = useState("")
+
   const load = useCallback(async () => {
     try {
-      const [poolRes, charityRes, rulesRes] = await Promise.all([
+      const [poolRes, charityRes, rulesRes, promptRes] = await Promise.all([
         fetch("/api/donations/pledges"),
         fetch("/api/charities"),
         fetch("/api/rules"),
+        fetch("/api/donations/prompts"),
       ])
       const pool = await poolRes.json()
       setPledges(pool.pledges ?? [])
@@ -123,6 +150,11 @@ export default function PledgePoolPage() {
       setPolicy(pool.restakePolicy ?? null)
       setStorage(pool.storage ?? "")
       setReporting(pool.reporting ?? "")
+
+      const asks = await promptRes.json()
+      setPending(asks.pending ?? [])
+      setLapsed(asks.lapsed ?? [])
+      setFloorNote(asks.floorNote ?? "")
 
       const cs = await charityRes.json()
       const list: Charity[] = Array.isArray(cs) ? cs : (cs.charities ?? [])
@@ -141,6 +173,36 @@ export default function PledgePoolPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  /** Answer a real prompt. The server funds the bag; this page just reloads. */
+  async function answerAsk(promptId: string, ratePct: number) {
+    setBusy(true)
+    setError(null)
+    setViolations([])
+    try {
+      const res = await fetch("/api/donations/prompts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "answer", promptId, ratePct }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setError(
+          res.status === 401
+            ? "Sign in to answer a donation prompt."
+            : (data.error ?? "refused")
+        )
+        setViolations(data.violations ?? [])
+      } else {
+        setViolations(data.violations ?? [])
+        await load()
+      }
+    } catch {
+      setError("Request failed.")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function act(body: Record<string, unknown>) {
     setBusy(true)
@@ -213,6 +275,76 @@ export default function PledgePoolPage() {
             "Only settled money means the charity has it. A pledged amount is still at risk and is never reported as donated."}
         </p>
       </div>
+
+      {/* Questions the agent raised. These are decisions, so they sit above the
+          numbers rather than below them. */}
+      {pending.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-slate-200">
+            {pending.length} trade{pending.length === 1 ? "" : "s"} waiting on you
+          </h2>
+          {floorNote && (
+            <p className="text-[10px] text-slate-500" style={mono}>
+              {floorNote}
+            </p>
+          )}
+          {pending.map((ask) => {
+            const charity = charities.find((c) => c.id === ask.charityId)
+            return (
+              <div key={ask.id} className="glass-panel border-l-2 border-teal-500/60 p-5 space-y-3">
+                <div className="flex items-baseline justify-between flex-wrap gap-2">
+                  <p className="text-[12px] text-slate-200" style={mono}>
+                    <span className="text-lime-300">{usd(ask.profitUsd)}</span> profit on{" "}
+                    <span className="text-slate-400">{ask.tradeId}</span>. How much goes to{" "}
+                    {charity?.name ?? ask.charityId}?
+                  </p>
+                  <span className="text-[10px] text-amber-400" style={mono}>
+                    {hoursLeft(ask.msUntilExpiry)}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {ask.choices.map((c) => (
+                    <button
+                      key={c.ratePct}
+                      className="border border-teal-500 text-teal-300 px-4 py-2 text-[11px] hover:bg-teal-500/10 disabled:opacity-40"
+                      style={mono}
+                      disabled={busy}
+                      onClick={() => void answerAsk(ask.id, c.ratePct)}
+                    >
+                      {c.ratePct}% · {usd(c.pledgeUsd)}
+                    </button>
+                  ))}
+                  <button
+                    className="border border-slate-700 text-slate-400 px-4 py-2 text-[11px] hover:bg-slate-800/40 disabled:opacity-40"
+                    style={mono}
+                    disabled={busy}
+                    title={`Your pledge of ${ask.floorRatePct}% still applies`}
+                    onClick={() => void answerAsk(ask.id, ask.floorRatePct)}
+                  >
+                    just my pledge · {ask.floorRatePct}%
+                  </button>
+                </div>
+
+                <p className="text-[10px] text-slate-600" style={mono}>
+                  Ignore this and your pledged {ask.floorRatePct}% applies when the window closes. A
+                  pledge that lapses when you stop clicking is not a pledge.
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Lapsed but unsettled: the gap this build cannot close without a scheduler. */}
+      {lapsed.length > 0 && (
+        <div className="glass-panel border-l-2 border-amber-500/60 p-4">
+          <p className="text-[11px] text-amber-200" style={mono}>
+            {lapsed.length} prompt(s) passed their window and are still waiting to settle at your
+            pledged minimum. This build has no scheduler, so that happens when a sweep runs.
+          </p>
+        </div>
+      )}
 
       {totals && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">

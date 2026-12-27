@@ -734,6 +734,82 @@ pledge writes a `donation` event, and funding one from managed principal writes 
 refused one — rather than synthesising events, so a grouping bug that a
 hand-built event would step around still gets caught.
 
+## The per-trade donation prompt
+
+The split maths could already compute the choices. What it could not do was
+*hold a question open*. A prompt is a decision the agent raised and the trader
+has not yet made: attached to one closed trade, answerable once, and — the part
+that matters — it resolves on its own if nobody answers.
+
+### Silence resolves to the pledge, not to nothing
+
+This is the design decision the module turns on, and it follows from the
+rulebook rather than from taste. `pledgedMinRatePct` is described there as *a
+public pledge*. A promise that evaporates when its owner stops clicking is not a
+promise. So an unanswered prompt does not expire into a zero donation — it
+settles at the pledged floor, and `resolvedBy` records that the floor rather
+than the trader decided it.
+
+The same reasoning removes "decline" as a state. A trader may always give *more*
+than they pledged and never less, so declining is answering at the floor.
+Modelling a separate `declined` state would model an outcome the pledge forbids,
+and would invite a UI that offers it. There are three states and none of them is
+"gave nothing":
+
+| State | Meaning |
+| --- | --- |
+| `open` | raised, waiting on the trader |
+| `answered` | the trader chose a share |
+| `auto_resolved` | the window closed, and the pledged floor applied |
+
+### Answering is what opens a bag
+
+An answered prompt funds a pledge in the pool from `realized_profit`, carrying
+the prompt's correlation id — so the terminal shows one journey from the trade
+to the bag. A prompt that resolved without creating a pledge would look correct
+in its own response and quietly give the charity nothing, so the surface suite
+asserts the bag really appears in the pool, funded from the right source and
+attributed to the originating trade.
+
+### One trade asks once
+
+A trade closes once, so it gets one prompt. Checked against *every* state rather
+than only `open`: a trade whose prompt was already answered must not be able to
+raise a second one and pledge twice from the same profit.
+
+### The sweep is explicit, and that is deliberate
+
+Something has to notice the window closed. Two tempting designs were rejected.
+Sweeping inside `GET` would make a read mutate state and — worse — would mean the
+pledged floor only ever applies when somebody happens to look, making the promise
+depend on traffic. Sweeping inside `answer` would only catch users already
+active.
+
+So `action: "sweep"` is explicit and stands in for the scheduled job a real
+deployment needs. `GET` reports `lapsed` **without** settling it, so the gap
+between "should have settled" and "has settled" is visible rather than quietly
+papered over, and the page shows it as a warning.
+
+### Modules
+
+| File | Role |
+| --- | --- |
+| `lib/donations/prompt.ts` | the lifecycle, the floor rule, threshold interaction |
+| `lib/donations/prompt-store.ts` | per-user prompts, one per trade |
+| `app/api/donations/prompts/route.ts` | raise, answer, sweep — and the pledge each creates |
+
+### Tests
+
+```bash
+npm run test:prompt           # 60 assertions, no server needed
+npm run test:prompt-surface   # 43 assertions against a running server
+```
+
+The prompt window is 24 hours, so the *settlement* of a lapsed prompt cannot be
+driven over HTTP without adding API surface purely to make it testable. That path
+is covered in `prompt-test.ts`; the surface suite checks the sweep's boundary
+behaviour instead and says so in its header.
+
 ## API
 
 - `POST /api/webhooks/tradingview/:token` — TradingView webhook ingestion.
@@ -755,6 +831,7 @@ hand-built event would step around still gets caught.
 - `GET|PUT|DELETE /api/rules` — the rulebook: invariants, policy, bounds, rails. `PUT` clamps rather than rejects
 - `GET|POST /api/donations/rails` — rail catalog with per-rail quotes; `POST` runs the rules and writes a receipt (422 when the rules refuse)
 - `GET|POST /api/donations/pledges` — the pledge pool: fund a bag from realized profit, let it ride, resolve the ride, lock it, settle it
+- `GET|POST /api/donations/prompts` — the per-trade donation prompt: raise one on a closed trade, answer it, or sweep the lapsed
 - `GET|POST /api/trade/quote` — markets, venues and taker fees; `POST` quotes a trade and returns the rulebook's verdict
 - `GET /api/mcp` — the connection point descriptor: transports, tool catalog, what each tool writes
 
