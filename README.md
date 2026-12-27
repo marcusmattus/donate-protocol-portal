@@ -851,6 +851,43 @@ Configured for Solana **devnet** in `Anchor.toml`.
 - `services/telegram-bot/` — Telegram bot with `/start /portfolio /pnl /signals /donations /charities /leaderboard`
 - `services/mcp-server/` — MCP server exposing Donate Protocol tools to OpenClaw or any MCP-compatible agent
 
+## Fonts
+
+The four families are vendored in [`app/fonts`](app/fonts) and loaded with
+`next/font/local`. They used to come from `next/font/google`, which fetches them
+from `fonts.gstatic.com` **during the build** — four families meant four network
+fetches per build, any of which could fail the whole thing with:
+
+```
+Module not found: Can't resolve '@vercel/turbopack-next/internal/font/google/font'
+  at [next]/internal/font/google/<family>.module.css
+next/font/google queries have exactly one entry
+```
+
+It fired on roughly one build in two, on a different family each time
+(`jetbrains_mono`, `outfit`, `inter`), and took down GitHub Actions runs on two
+PRs and a Vercel deployment on a third. The same commit would build on one
+runner and fail on another, which is what identified it as a fetch rather than a
+code fault.
+
+Each file is the upstream **variable** font, latin subset — the same subset the
+old `subsets: ['latin']` requested. One variable file covers every weight the
+old config listed, so four files replace twelve static weights at about 143 KB
+in total. The four CSS variables (`--font-inter`, `--font-jetbrains`,
+`--font-outfit`, `--font-space-grotesk`) are unchanged, so nothing downstream
+needed touching.
+
+`fallback` is now set explicitly per family, because `next/font/local` does not
+derive one the way the Google loader did.
+
+All four are SIL Open Font License 1.1, and each family's own licence ships
+beside it as `app/fonts/<Family>-OFL.txt`, verbatim, as the OFL requires.
+
+One Google Fonts reference remains in the bundle: a dependency's embedded modal
+loads `Inter Tight` from its own markup. That fetch happens in the browser at
+runtime, not during the build, so it cannot fail a build and is out of scope
+here.
+
 ## Stack
 
 Next.js 16 · React 19 · Tailwind v4 · shadcn/ui · Solana devnet (Anchor) ·
