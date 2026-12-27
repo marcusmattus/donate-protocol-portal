@@ -211,6 +211,13 @@ jobs:
       - name: Donation prompt surface regression
         run: pnpm test:prompt-surface
 
+      # Guards two things the landing page can regress silently: that it keeps
+      # saying live order routing is not wired, and that the scroll
+      # constellation's six stages are server-rendered rather than appearing
+      # only once the scroll handler runs.
+      - name: Landing surface regression
+        run: pnpm test:landing-surface
+
       # The same 44 assertions again, against a server whose connections live in
       # Postgres. The route is backend-agnostic by design; this is what proves
       # it, and it costs a second `next start` rather than a second build.
