@@ -851,6 +851,73 @@ Configured for Solana **devnet** in `Anchor.toml`.
 - `services/telegram-bot/` — Telegram bot with `/start /portfolio /pnl /signals /donations /charities /leaderboard`
 - `services/mcp-server/` — MCP server exposing Donate Protocol tools to OpenClaw or any MCP-compatible agent
 
+## Stable ramp
+
+[`lib/charity-ramp.ts`](lib/charity-ramp.ts) plans a ramp — it splits a notional
+into tranches, models price impact and venue fees, and projects yield and
+donations — but never touches a chain. [`lib/ramp/stable-ramp.ts`](lib/ramp/stable-ramp.ts)
+is the execution leg: it turns that plan into Circle App Kit swap requests.
+
+Everything in that module is pure, so the whole surface is testable without a
+wallet, a network or a key. `stable-ramp-test.ts` covers it with 33 assertions.
+
+### Keyless by construction
+
+Swaps run in the browser against the wallet the user has already connected, so
+**no private key, Circle API key, entity secret or kit key exists anywhere in
+this codebase**. A kit key is a secret and would only ever be legal server-side;
+this ramp has no server-side signer by design, and there is no `NEXT_PUBLIC_`
+variable to put one in.
+
+Two invariants are enforced structurally rather than by convention:
+
+- `kit.swap()` has exactly **one** call site, reachable only from the Swap
+  button's click handler. It is never called from an effect, during render, or
+  after an estimate resolves.
+- The Swap button does not render until a quote is on screen, so the reviewed
+  amount, estimated output, slippage and fees are always visible before the
+  click that moves funds.
+
+### Slippage is derived, not defaulted
+
+App Kit's default tolerance is 300 bps. The ramp instead derives each tranche's
+tolerance from the price impact the planner already modelled for that tranche,
+plus headroom, clamped to 10–300 bps.
+
+The reason is that the two numbers describe the same trade. A tranche whose
+modelled impact is 0.4%, quoted against a flat 3% tolerance, would accept eight
+times the loss the plan assumed — and the projection the user approved would
+stop describing what they actually got. The clamp matters in both directions:
+below the floor ordinary volatility fails every swap, and above the ceiling
+MEV sandwiching becomes profitable.
+
+### The Arc guard
+
+On Arc the native gas asset **is** USDC, so a `USDC ↔ NATIVE` pair is the same
+asset in both directions. `isArcSameAssetNoOp` catches it during validation,
+before anything is estimated — routing a same-asset pair can otherwise return a
+plausible-looking quote and fee for an exchange that does nothing.
+
+### Destinations are stables only
+
+A ramp settles into `USDC`, `EURC`, `USDT`, `PYUSD`, `DAI` or `USDE`. Ramping
+into a volatile asset is a trade wearing a ramp's name, and would route around
+the trade desk's risk checks. Ramping a token into itself is refused too, rather
+than emitting a zero-value swap that still pays an aggregator fee.
+
+### Not wired yet
+
+The EVM provider comes from Privy. A Solana provider is **not** connected: the
+app reaches Solana through its own wallet-adapter context rather than exposing a
+Wallet Standard provider object, so wiring one would mean guessing at an
+interface. The panel takes it as a prop, so it is a one-line change once that
+context exposes the provider; until then the panel says plainly that no Solana
+wallet is connected.
+
+Swaps route through a third-party DEX aggregator (currently LiFi), which may
+vary by route and is subject to its own terms. The panel states this, that
+mainnet swaps move real funds, and that an estimate is not a guarantee.
+
 ## Landing page
 
 The landing page was rebuilt around one idea per screen. Its centrepiece is
