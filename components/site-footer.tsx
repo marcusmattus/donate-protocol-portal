@@ -7,9 +7,9 @@ const COLS: { title: string; links: { href: string; label: string }[] }[] = [
     title: "Protocol",
     links: [
       { href: "/dashboard", label: "Dashboard" },
-      { href: "/dashboard/strategies", label: "Strategies" },
-      { href: "/dashboard/signals", label: "Signals" },
-      { href: "/dashboard/leaderboard", label: "Leaderboard" },
+      { href: "/dashboard/trade", label: "Trade Desk" },
+      { href: "/dashboard/pledges", label: "Pledge Pool" },
+      { href: "/dashboard/rules", label: "Base Rules" },
     ],
   },
   {
