@@ -59,7 +59,7 @@ export default function DashboardOverview() {
       {/* Live signal feed + agent terminal */}
       <section className="grid lg:grid-cols-3 gap-3">
         <div className="lg:col-span-2 glass-panel p-4">
-          <Header title="Live Signal Feed" right={<Link href="/dashboard/signals" className="text-[10px] uppercase text-teal-400" style={mono}>View all →</Link>} />
+          <Header title="Live Signal Feed" />
           <div className="mt-3 divide-y divide-slate-800/70">
             {RECENT_SIGNALS.map((s) => (
               <div key={s.id} className="py-3 flex items-center justify-between text-sm">
@@ -102,7 +102,7 @@ export default function DashboardOverview() {
       {/* Strategies + Top charities */}
       <section className="grid lg:grid-cols-2 gap-3">
         <div className="glass-panel p-4">
-          <Header title="My Strategies" right={<Link href="/dashboard/strategies" className="text-[10px] uppercase text-teal-400" style={mono}>Manage →</Link>} />
+          <Header title="My Strategies" />
           <div className="mt-3 space-y-2">
             {myStrategies.map((s) => (
               <div key={s.id} className="p-3 border border-slate-800 hover:border-teal-500/40 transition-colors flex items-center justify-between">
