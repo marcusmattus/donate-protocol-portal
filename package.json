@@ -34,7 +34,8 @@
     "test:trading-surface": "node trading-donation-surface-test.js",
     "test:mcp-security": "node mcp-security-test.js",
     "mcp:smoke": "pnpm --dir services/mcp-server smoke",
-    "test:landing-surface": "node landing-surface-test.js"
+    "test:landing-surface": "node landing-surface-test.js",
+    "test:audit-scope": "node audit-scope-test.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

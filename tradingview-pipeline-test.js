@@ -243,7 +243,7 @@ async function run() {
 
   // ── Audit ledger ──────────────────────────────────────────────────
   console.log("\n— audit ledger —")
-  const audit = await req("GET", "/api/audit?verify=1&all=1&limit=200")
+  const audit = await req("GET", "/api/audit?verify=1&limit=200")
   check("audit endpoint returns 200", audit.status === 200, `got ${audit.status}`)
   check("hash chain verifies", audit.body?.chain?.ok === true, JSON.stringify(audit.body?.chain))
   check("ledger recorded webhook events", (audit.body?.stats?.byStage?.["tradingview.webhook"] ?? 0) > 0)
