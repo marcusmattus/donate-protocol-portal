@@ -218,6 +218,12 @@ jobs:
       - name: Landing surface regression
         run: pnpm test:landing-surface
 
+      # The stable ramp's pure layer: the Arc same-asset guard (which must
+      # refuse before anything is estimated), slippage clamping, and the
+      # stable-only destination rule.
+      - name: Stable ramp unit tests
+        run: pnpm test:stable-ramp
+
       # Asserts the ABSENCE of two cross-user reads on /api/audit: that ?all=1
       # no longer widens scope, and that a correlation ID is not on its own an
       # authorisation. Verified to fail 7 assertions against the pre-fix route.
