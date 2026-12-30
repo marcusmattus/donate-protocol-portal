@@ -24,13 +24,15 @@ import {
  *
  * ## Scoped to the caller, with no escape hatch
  *
- * `/api/audit` accepts `?all=1`, which drops the user filter and returns every
- * user's events. This route deliberately has no equivalent. A terminal is a
- * monitoring surface, so the temptation to add "show me everything" is real —
- * but an audit summary names users, markets and amounts, and there is no
- * operator role in this codebase to gate such a view behind. Until there is
- * one, the honest default is that a caller sees their own agent and nothing
- * else, and `scope` says so in the response rather than leaving it implied.
+ * This route has no "show everything" escape hatch, and neither does
+ * `/api/audit` any more — it used to accept `?all=1`, which dropped the user
+ * filter and returned every user's events to an unauthenticated caller; that
+ * flag has since been removed. A terminal is a monitoring surface, so the
+ * temptation to add such a view is real — but an audit summary names users,
+ * markets and amounts, and there is no operator role in this codebase to gate
+ * one behind. Until there is, the honest default is that a caller sees their
+ * own agent and nothing else, and `scope` says so in the response rather than
+ * leaving it implied.
  *
  * ## The chain check is the scan, not decoration
  *

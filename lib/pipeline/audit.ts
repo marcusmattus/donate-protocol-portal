@@ -144,9 +144,20 @@ export function list(opts: { correlationId?: string; userId?: string; stage?: Au
   return rows.slice(-(opts.limit ?? 100)).reverse()
 }
 
-/** Every event for one correlation ID, oldest first — the trace of one signal. */
-export function trace(correlationId: string): AuditEvent[] {
-  return LEDGER.filter((e) => e.correlationId === correlationId)
+/**
+ * Every event for one correlation ID, oldest first — the trace of one signal.
+ *
+ * `userId` scopes the trace to one caller. It is optional only because the
+ * in-process pipeline reads traces for its own bookkeeping, where there is no
+ * request and no caller to scope to; **every request handler must pass it**.
+ * Without it the correlation ID alone is the entire authorisation, which makes
+ * the trace readable by anyone who comes by the ID — from a log line, a
+ * screenshot, a referrer header or a shared link.
+ */
+export function trace(correlationId: string, userId?: string): AuditEvent[] {
+  return LEDGER.filter(
+    (e) => e.correlationId === correlationId && (userId === undefined || e.userId === userId),
+  )
 }
 
 /**

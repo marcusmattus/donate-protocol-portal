@@ -851,6 +851,50 @@ Configured for Solana **devnet** in `Anchor.toml`.
 - `services/telegram-bot/` — Telegram bot with `/start /portfolio /pnl /signals /donations /charities /leaderboard`
 - `services/mcp-server/` — MCP server exposing Donate Protocol tools to OpenClaw or any MCP-compatible agent
 
+## Audit ledger scope
+
+`GET /api/audit` is scoped to the calling user. Two cross-user reads existed on
+this route and are now closed.
+
+**`?all=1` dropped the user filter entirely.** An unauthenticated caller — no
+cookie at all — received every user's audit events, Privy DIDs included.
+Verified against a running server before the fix: 74 events across multiple
+identities. After: 0 events, 0 identities.
+
+The flag was removed rather than gated behind an operator token. A token is
+another secret to store, rotate and leak, and nothing actually needed the
+capability: the only caller was `tradingview-pipeline-test.js`, and it used the
+response for chain verification and stage counts. `verifyChain()` already walks
+the whole ledger and returns a verdict rather than rows, and `ledgerStats()` is
+aggregate, so neither depended on the flag. That suite passes unchanged with
+`all=1` dropped.
+
+**`?correlationId=` filtered on the ID alone**, which made the ID itself the
+entire authorisation. IDs carry 64 bits of entropy so they are not guessable,
+but they travel — logs, referrer headers, screenshots, shared links — and an ID
+that escapes should not hand over the trace behind it. `audit.trace()` now takes
+a caller to scope to.
+
+### Why removing the flag was sufficient
+
+`currentUserIdAsync` never returns null; it falls back to the demo identity,
+which is what keeps the unauthenticated demo working. So an anonymous caller
+reads the demo user's rows and nobody else's, and with `all=1` gone there is no
+remaining way to ask this route for rows belonging to someone else.
+
+`stats` stays ledger-wide. It reports per-stage counts and the oldest and newest
+timestamps — activity volume, carrying no identity and no payload.
+
+### The regression test fails against the old code
+
+`audit-scope-test.js` (21 assertions) asserts the *absence* of a capability,
+which is easy to get wrong: a test that only checked "Alice sees her own events"
+would pass just as happily against the leaking version. So two users each fund a
+pledge and then each is asked to read the other's.
+
+It was run against the pre-fix route to confirm it actually catches the bug —
+**7 assertions fail there**, naming both exposures, including an anonymous
+caller seeing two distinct DIDs.
 ## Stable ramp
 
 [`lib/charity-ramp.ts`](lib/charity-ramp.ts) plans a ramp — it splits a notional

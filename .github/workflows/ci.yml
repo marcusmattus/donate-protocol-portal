@@ -224,6 +224,12 @@ jobs:
       - name: Stable ramp unit tests
         run: pnpm test:stable-ramp
 
+      # Asserts the ABSENCE of two cross-user reads on /api/audit: that ?all=1
+      # no longer widens scope, and that a correlation ID is not on its own an
+      # authorisation. Verified to fail 7 assertions against the pre-fix route.
+      - name: Audit ledger scope regression
+        run: pnpm test:audit-scope
+
       # The same 44 assertions again, against a server whose connections live in
       # Postgres. The route is backend-agnostic by design; this is what proves
       # it, and it costs a second `next start` rather than a second build.

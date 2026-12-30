@@ -35,7 +35,8 @@
     "test:mcp-security": "node mcp-security-test.js",
     "mcp:smoke": "pnpm --dir services/mcp-server smoke",
     "test:landing-surface": "node landing-surface-test.js",
-    "test:stable-ramp": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs stable-ramp-test.ts"
+    "test:stable-ramp": "node --experimental-strip-types --import ./scripts/node-alias-hook.mjs stable-ramp-test.ts",
+    "test:audit-scope": "node audit-scope-test.js"
   },
   "dependencies": {
     "@circle-fin/adapter-solana-kit": "^1.7.7",
