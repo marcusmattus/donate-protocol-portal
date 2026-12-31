@@ -15,3 +15,9 @@ node_modules
 .DS_Store
 # tsc --noEmit leaves this behind
 tsconfig.tsbuildinfo
+
+# npm lockfile. This project installs with pnpm (see packageManager above in
+# package.json); CI, docker-compose and Vercel all resolve pnpm-lock.yaml. A
+# stray `npm install` would recreate this file and reintroduce a second,
+# unused dependency graph that Dependabot then audits.
+package-lock.json
